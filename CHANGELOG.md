@@ -4,6 +4,25 @@ All notable changes to this project are documented here. This project adheres
 to [Semantic Versioning](https://semver.org/). While the package is pre-`1.0`,
 minor releases may carry notable internal changes worth reviewing.
 
+## Unreleased
+
+### Fixed
+
+- **Alarm triggers keep their timing on a read and write** (#33). Parsing
+  dropped the trigger's parameters, so an absolute `TRIGGER;VALUE=DATE-TIME`
+  could not be told apart from a duration, and `RELATED=END` was lost.
+  Writing always treated the trigger as a duration, so an event or to-do
+  with an absolute alarm could not be updated (`invalid duration value`).
+  Absolute triggers are now written with `VALUE=DATE-TIME` in UTC, and an
+  invalid trigger is rejected with a clear message.
+
+### Added
+
+- `Alarm.related` (`"START"` | `"END"`): which end of the event or to-do a
+  duration trigger counts from, read from and written to `RELATED`.
+- `Alarm.trigger` accepts an absolute date-time such as
+  `"2026-12-01T09:00:00Z"` in addition to a duration.
+
 ## 0.4.6
 
 ### Fixed

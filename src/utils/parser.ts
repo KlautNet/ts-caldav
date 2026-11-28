@@ -22,6 +22,51 @@ import {
   toArray,
 } from "./dav";
 
+const parseAlarms = (component: ICAL.Component): Alarm[] => {
+  const alarms: Alarm[] = [];
+
+  for (const valarm of component.getAllSubcomponents("valarm")) {
+    const action = valarm.getFirstPropertyValue("action");
+    const triggerProp = valarm.getFirstProperty("trigger");
+    const trigger = triggerProp?.getFirstValue()?.toString();
+
+    if (!action || !trigger) continue;
+
+    // Keep RELATED so an end-relative alarm is not moved to the start.
+    const related = triggerProp!.getParameter("related")?.toString().toUpperCase();
+    const timing =
+      related === "START" || related === "END"
+        ? { trigger, related: related as "START" | "END" }
+        : { trigger };
+
+    if (action === "DISPLAY") {
+      alarms.push({
+        action: "DISPLAY",
+        ...timing,
+        description: valarm.getFirstPropertyValue("description")?.toString(),
+      });
+    } else if (action === "EMAIL") {
+      const attendees =
+        valarm
+          .getAllProperties("attendee")
+          ?.map((p) => p.getFirstValue())
+          .filter((v): v is string => typeof v === "string") || [];
+
+      alarms.push({
+        action: "EMAIL",
+        ...timing,
+        description: valarm.getFirstPropertyValue("description")?.toString(),
+        summary: valarm.getFirstPropertyValue("summary")?.toString(),
+        attendees,
+      });
+    } else if (action === "AUDIO") {
+      alarms.push({ action: "AUDIO", ...timing });
+    }
+  }
+
+  return alarms;
+};
+
 const normalizeParam = (
   value: string | string[] | undefined,
 ): string | undefined => {
@@ -212,43 +257,7 @@ export const parseEventComponent = (
     }
   }
 
-  const alarms: Alarm[] = [];
-  const valarms = vevent.getAllSubcomponents("valarm") || [];
-
-  for (const valarm of valarms) {
-    const action = valarm.getFirstPropertyValue("action");
-    const trigger = valarm.getFirstPropertyValue("trigger")?.toString();
-
-    if (!action || !trigger) continue;
-
-    if (action === "DISPLAY") {
-      alarms.push({
-        action: "DISPLAY",
-        trigger,
-        description: valarm
-          .getFirstPropertyValue("description")
-          ?.toString(),
-      });
-    } else if (action === "EMAIL") {
-      const attendees =
-        valarm
-          .getAllProperties("attendee")
-          ?.map((p) => p.getFirstValue())
-          .filter((v): v is string => typeof v === "string") || [];
-
-      alarms.push({
-        action: "EMAIL",
-        trigger,
-        description: valarm
-          .getFirstPropertyValue("description")
-          ?.toString(),
-        summary: valarm.getFirstPropertyValue("summary")?.toString(),
-        attendees,
-      });
-    } else if (action === "AUDIO") {
-      alarms.push({ action: "AUDIO", trigger });
-    }
-  }
+  const alarms = parseAlarms(vevent);
 
   const rawStatus = vevent.getFirstPropertyValue("status")?.toString();
   const status = EVENT_STATUSES.includes(rawStatus as EventStatus)
@@ -386,43 +395,7 @@ export const parseTodoComponent = (
     ? (completedProp.getFirstValue() as ICAL.Time).toJSDate()
     : undefined;
 
-  const alarms: Alarm[] = [];
-  const valarms = vtodo.getAllSubcomponents("valarm") || [];
-
-  for (const valarm of valarms) {
-    const action = valarm.getFirstPropertyValue("action");
-    const trigger = valarm.getFirstPropertyValue("trigger")?.toString();
-
-    if (!action || !trigger) continue;
-
-    if (action === "DISPLAY") {
-      alarms.push({
-        action: "DISPLAY",
-        trigger,
-        description: valarm
-          .getFirstPropertyValue("description")
-          ?.toString(),
-      });
-    } else if (action === "EMAIL") {
-      const attendees =
-        valarm
-          .getAllProperties("attendee")
-          ?.map((p) => p.getFirstValue())
-          .filter((v): v is string => typeof v === "string") || [];
-
-      alarms.push({
-        action: "EMAIL",
-        trigger,
-        description: valarm
-          .getFirstPropertyValue("description")
-          ?.toString(),
-        summary: valarm.getFirstPropertyValue("summary")?.toString(),
-        attendees,
-      });
-    } else if (action === "AUDIO") {
-      alarms.push({ action: "AUDIO", trigger });
-    }
-  }
+  const alarms = parseAlarms(vtodo);
 
   const customFields = generateCustomFields(vtodo, KNOWN_TODO_PROPERTIES);
 

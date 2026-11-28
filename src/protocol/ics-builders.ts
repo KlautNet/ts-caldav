@@ -1,14 +1,51 @@
 import ICAL from "ical.js";
-import { Event, RecurrenceRule, Todo } from "../models";
+import { Alarm, Event, RecurrenceRule, Todo } from "../models";
 import { PartialBy } from "./types";
 import { toZonedTime } from "../utils/timezone";
+
+const DURATION = /^[+-]?P/i;
+const DATE_TIME =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/i;
+
+/** Builds TRIGGER as a duration or, for a date-time, with VALUE=DATE-TIME. */
+const buildTrigger = (alarm: Alarm): ICAL.Property => {
+  const { trigger, related } = alarm;
+  const prop = new ICAL.Property("trigger");
+
+  if (DURATION.test(trigger)) {
+    prop.setValue(ICAL.Duration.fromString(trigger));
+    if (related) prop.setParameter("related", related);
+    return prop;
+  }
+
+  if (!DATE_TIME.test(trigger)) {
+    throw new Error(
+      `Invalid alarm trigger "${trigger}": expected a duration such as "-PT15M" or a date-time such as "2026-12-01T09:00:00Z".`,
+    );
+  }
+  if (related) {
+    throw new Error(
+      `Invalid alarm trigger "${trigger}": RELATED only applies to a duration, not to an absolute date-time.`,
+    );
+  }
+
+  const zoned = /(Z|[+-]\d{2}:\d{2})$/i.test(trigger);
+  prop.resetType("date-time");
+  prop.setValue(
+    zoned
+      ? ICAL.Time.fromJSDate(new Date(trigger), true)
+      : // A floating time is invalid per RFC 5545 but kept as read.
+        ICAL.Time.fromDateTimeString(trigger),
+  );
+  return prop;
+};
 
 const addAlarms = (component: ICAL.Component, alarms?: Event["alarms"]) => {
   if (!alarms) return;
 
   for (const alarm of alarms) {
     const valarm = new ICAL.Component("valarm");
-    valarm.addPropertyWithValue("trigger", alarm.trigger);
+    valarm.addProperty(buildTrigger(alarm));
     valarm.addPropertyWithValue("action", alarm.action);
 
     if (alarm.action === "DISPLAY" && alarm.description) {

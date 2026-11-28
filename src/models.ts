@@ -30,23 +30,38 @@ export type RecurrenceRule = {
   bymonth?: number[];
 };
 
-export type Alarm =
-  | {
-      action: "DISPLAY";
-      trigger: string;
-      description?: string;
-    }
-  | {
-      action: "EMAIL";
-      trigger: string;
-      description?: string;
-      summary?: string;
-      attendees: string[];
-    }
-  | {
-      action: "AUDIO";
-      trigger: string;
-    };
+/**
+ * When an alarm fires.
+ *
+ * `trigger` is either a duration relative to the start or end of the event or
+ * to-do (`"-PT15M"`, `"PT0S"`, `"-P1D"`), or an absolute UTC date-time
+ * (`"2026-12-01T09:00:00Z"`). Absolute triggers are written with
+ * `VALUE=DATE-TIME`.
+ *
+ * `related` says whether a duration counts from the start (the default) or the
+ * end. It is only valid with a duration.
+ */
+type AlarmTrigger = {
+  trigger: string;
+  related?: "START" | "END";
+};
+
+export type Alarm = AlarmTrigger &
+  (
+    | {
+        action: "DISPLAY";
+        description?: string;
+      }
+    | {
+        action: "EMAIL";
+        description?: string;
+        summary?: string;
+        attendees: string[];
+      }
+    | {
+        action: "AUDIO";
+      }
+  );
 
 export interface EventRef {
   href: string;

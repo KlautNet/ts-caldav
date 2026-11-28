@@ -206,9 +206,19 @@ await client.createEvent(calendar.url, {
       description: "Meeting coming up",
       attendees: ["mailto:test@example.com"],
     },
+    // Counted from the end of the event instead of the start.
+    { action: "DISPLAY", trigger: "-PT5M", related: "END" },
+    // An absolute time (written as TRIGGER;VALUE=DATE-TIME, in UTC).
+    { action: "DISPLAY", trigger: "2025-07-01T08:00:00Z" },
   ],
 });
 ```
+
+An alarm `trigger` is either a duration (`"-PT30M"`), counted from the start
+unless `related` is `"END"`, or an absolute date-time (`"2025-07-01T08:00:00Z"`,
+or any ISO 8601 string with an offset; `Date#toISOString()` works). Alarms read
+from the server come back in the same form, so they can be written back
+unchanged.
 
 If `startTzid`/`endTzid` omitted, event stored in UTC.  
 With a `TZID`, the value is written as the wall-clock time in that zone
